@@ -47,16 +47,34 @@ import {
   PageShell,
   ListCard,
   ListToolbar,
+  FilterGrid,
   FilterField,
   FilterSearch,
   FilterClearButton,
 } from "../../../components/ListPage";
+import { Input } from "@/components/ui/input";
 import { formatShopMoney } from "@/config/shopConfig";
 import { cn } from "@/lib/utils";
 import { API_BASE_URL } from "../../../config/env";
 import PurchasePrint from "./PurchasePrint";
 import { printDataTable } from "../../../utils/printDataTable";
 import { openThermalPrint } from "../../../utils/thermalPrint";
+
+function formatProductNames(row) {
+  const fromApi = Array.isArray(row?.product_names) ? row.product_names : null;
+  if (fromApi?.length) return fromApi.join(", ");
+  const items = Array.isArray(row?.purchase_items) ? row.purchase_items : [];
+  const names = [];
+  const seen = new Set();
+  for (const item of items) {
+    const name = item?.product_details?.name;
+    if (name && !seen.has(name)) {
+      seen.add(name);
+      names.push(name);
+    }
+  }
+  return names.length ? names.join(", ") : "—";
+}
 
 function ActionBtn({ title, onClick, className, children }) {
   return (
@@ -92,6 +110,9 @@ const PurchaseIndex = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [supplierFilter, setSupplierFilter] = useState(null);
+  const [productFilter, setProductFilter] = useState(null);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   const [purchasesData, setPurchasesData] = useState([]);
   const [selectedPurchaseForPrint, setSelectedPurchaseForPrint] = useState(null);
@@ -102,6 +123,11 @@ const PurchaseIndex = () => {
     "suppliers/",
     token
   );
+  const { data: productsData, isLoading: productsLoading } = useFetchObjects(
+    ["products-filter"],
+    "products/?page_size=500",
+    token
+  );
 
   const {
     data: purchasesRawData,
@@ -109,12 +135,25 @@ const PurchaseIndex = () => {
     isError,
     refetch,
   } = useFetchObjects(
-    ["purchases", searchQuery, page, 20],
+    [
+      "purchases",
+      searchQuery,
+      page,
+      20,
+      supplierFilter?.id,
+      productFilter?.id,
+      dateFrom,
+      dateTo,
+    ],
     (() => {
       const params = new URLSearchParams();
       if (searchQuery) params.append("search", searchQuery);
       params.append("page", page + 1);
       params.append("page_size", 20);
+      if (supplierFilter?.id) params.append("supplier", String(supplierFilter.id));
+      if (productFilter?.id) params.append("product", String(productFilter.id));
+      if (dateFrom) params.append("date_from", dateFrom);
+      if (dateTo) params.append("date_to", dateTo);
       return `purchases/?${params.toString()}`;
     })(),
     token
@@ -141,6 +180,7 @@ const PurchaseIndex = () => {
   }, [handleScroll]);
 
   const [suppliers, setSuppliers] = useState([]);
+  const [products, setProducts] = useState([]);
   useEffect(() => {
     if (suppliersData) {
       const dataArray = Array.isArray(suppliersData)
@@ -149,6 +189,15 @@ const PurchaseIndex = () => {
       setSuppliers(dataArray);
     }
   }, [suppliersData]);
+
+  useEffect(() => {
+    if (productsData) {
+      const list = Array.isArray(productsData)
+        ? productsData
+        : productsData.results || [];
+      setProducts(list);
+    }
+  }, [productsData]);
 
   useEffect(() => {
     if (purchasesRawData) {
@@ -170,12 +219,15 @@ const PurchaseIndex = () => {
 
   useEffect(() => {
     setPage(0);
-  }, [searchQuery]);
+  }, [searchQuery, supplierFilter, productFilter, dateFrom, dateTo]);
 
   const { handleDelete, ConfirmDialog } = useDelete("purchases", token, refetch);
 
   const handleResetFilters = () => {
     setSupplierFilter(null);
+    setProductFilter(null);
+    setDateFrom("");
+    setDateTo("");
     setSearchQuery("");
     setPage(0);
   };
@@ -186,15 +238,14 @@ const PurchaseIndex = () => {
     return total - received;
   };
 
-  const filteredRows = purchasesData.filter((purchase) => {
-    if (supplierFilter?.id && purchase.supplier !== supplierFilter.id && purchase.supplier_details?.id !== supplierFilter.id) {
-      return false;
-    }
-    return true;
-  });
+  const filteredRows = purchasesData;
 
   const hasActiveFilters =
-    Boolean(searchQuery) || Boolean(supplierFilter);
+    Boolean(searchQuery) ||
+    Boolean(supplierFilter) ||
+    Boolean(productFilter) ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo);
 
   const handlePrintBill = async (purchase) => {
     try {
@@ -224,6 +275,7 @@ const PurchaseIndex = () => {
       columns: [
         { id: "id", label: t("common.id", "ID"), align: "center" },
         { id: "supplier", label: t("purchase.supplier", "Supplier") },
+        { id: "products", label: t("purchase.products", "Products") },
         { id: "date", label: t("purchase.date", "Date") },
         { id: "total", label: t("purchase.totalAmount", "Total"), align: "right" },
         { id: "received", label: t("purchase.receivedAmount", "Received"), align: "right" },
@@ -237,6 +289,7 @@ const PurchaseIndex = () => {
             row.supplier_details?.name ||
             t("purchase.walkInSupplier", "Cash / unlisted vendor")
           );
+        if (col.id === "products") return formatProductNames(row);
         if (col.id === "date") {
           return row.purchase_date
             ? new Date(row.purchase_date).toLocaleDateString()
@@ -333,26 +386,59 @@ const PurchaseIndex = () => {
             </>
           }
         >
-          <FilterField label={t("common.search", "Search")}>
+          <FilterField label={t("common.search", "Search")} className="sm:col-span-2">
             <FilterSearch
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value || "")}
-              placeholder={t("purchase.searchPlaceholder", "Search purchases...")}
+              placeholder={t(
+                "purchase.searchPlaceholder",
+                "Search by supplier or product…"
+              )}
             />
           </FilterField>
-
-          <FilterField label={t("purchase.supplier", "Supplier")}>
-            <SearchableSelect
-              options={suppliers}
-              value={supplierFilter}
-              onChange={setSupplierFilter}
-              loading={suppliersLoading}
-              placeholder={t("purchase.filterSupplier", "Filter by supplier")}
-              className="[&_button]:h-9"
-            />
-          </FilterField>
-
         </ListToolbar>
+
+        <div className="space-y-3 border-b border-border px-3 pb-3 sm:px-4">
+          <FilterGrid>
+            <FilterField label={t("purchase.supplier", "Supplier")}>
+              <SearchableSelect
+                options={suppliers}
+                value={supplierFilter}
+                onChange={setSupplierFilter}
+                loading={suppliersLoading}
+                placeholder={t("purchase.filterSupplier", "Filter by supplier")}
+                className="[&_button]:h-9"
+              />
+            </FilterField>
+            <FilterField label={t("purchase.product", "Product")}>
+              <SearchableSelect
+                options={products}
+                value={productFilter}
+                onChange={setProductFilter}
+                loading={productsLoading}
+                getOptionLabel={(option) => option.name || ""}
+                placeholder={t("purchase.filterProduct", "Filter by product")}
+                className="[&_button]:h-9"
+              />
+            </FilterField>
+            <FilterField label={t("finance.dateFrom", "Date from")}>
+              <Input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="h-9 w-full min-w-0"
+              />
+            </FilterField>
+            <FilterField label={t("finance.dateTo", "Date to")}>
+              <Input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="h-9 w-full min-w-0"
+              />
+            </FilterField>
+          </FilterGrid>
+        </div>
 
         <div
           ref={tableContainerRef}
@@ -365,6 +451,7 @@ const PurchaseIndex = () => {
                 <TableRow className="hover:bg-transparent">
                   <TableHead>{t("common.id", "ID")}</TableHead>
                   <TableHead>{t("purchase.supplier", "Supplier")}</TableHead>
+                  <TableHead>{t("purchase.products", "Products")}</TableHead>
                   <TableHead>{t("purchase.date", "Date")}</TableHead>
                   <TableHead className="text-end">{t("purchase.totalAmount", "Total")}</TableHead>
                   <TableHead className="text-end">{t("purchase.receivedAmount", "Received")}</TableHead>
@@ -376,13 +463,13 @@ const PurchaseIndex = () => {
               <TableBody>
                 {isLoading && page === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-12 text-center">
+                    <TableCell colSpan={9} className="py-12 text-center">
                       <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" />
                     </TableCell>
                   </TableRow>
                 ) : filteredRows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={9} className="py-12 text-center text-sm text-muted-foreground">
                       {t("purchase.noPurchasesFound", "No purchases found")}
                     </TableCell>
                   </TableRow>
@@ -392,9 +479,14 @@ const PurchaseIndex = () => {
                     return (
                       <TableRow key={purchase.id}>
                         <TableCell className="font-medium tabular-nums">#{purchase.id}</TableCell>
-                        <TableCell className="max-w-[160px] truncate">
+                        <TableCell className="max-w-[140px] truncate">
                           {purchase.supplier_details?.name ||
                             t("purchase.walkInSupplier", "Cash / unlisted vendor")}
+                        </TableCell>
+                        <TableCell className="max-w-[220px]">
+                          <span className="line-clamp-2 text-sm" title={formatProductNames(purchase)}>
+                            {formatProductNames(purchase)}
+                          </span>
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">
                           {purchase.purchase_date

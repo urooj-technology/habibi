@@ -18,7 +18,12 @@ from api.views.data.sale_return import SaleReturnableItemsMixin
 
 
 class SaleViewSet(SaleReturnableItemsMixin, DataRootViewSet):
-    queryset = Sale.objects.all().order_by("-id")
+    queryset = (
+        Sale.objects.all()
+        .select_related("customer")
+        .prefetch_related("sale_items__inventory__product")
+        .order_by("-id")
+    )
     serializer_class = SaleSerializer
     permission_classes = [ModuleCRUDPermission("sales")]
     filter_backends = [DjangoFilterBackend, SearchFilter]

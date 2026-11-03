@@ -72,6 +72,24 @@ import {
 } from "../../../components/ListPage";
 import { cn } from "@/lib/utils";
 
+function formatProductNames(row) {
+  const fromApi = Array.isArray(row?.product_names) ? row.product_names : null;
+  if (fromApi?.length) return fromApi.join(", ");
+  const items = Array.isArray(row?.sale_items) ? row.sale_items : [];
+  const names = [];
+  const seen = new Set();
+  for (const item of items) {
+    const name =
+      item?.inventory_details?.product_name ||
+      item?.inventory_details?.product_details?.name;
+    if (name && !seen.has(name)) {
+      seen.add(name);
+      names.push(name);
+    }
+  }
+  return names.length ? names.join(", ") : "—";
+}
+
 function ActionBtn({ title, onClick, className, children }) {
   return (
     <Tooltip>
@@ -106,6 +124,7 @@ const SalesIndex = () => {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [customerFilter, setCustomerFilter] = useState(null);
+  const [productFilter, setProductFilter] = useState(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("all");
@@ -116,10 +135,16 @@ const SalesIndex = () => {
   const [selectedSaleForPrint, setSelectedSaleForPrint] = useState(null);
   const printRef = useRef();
   const [customers, setCustomers] = useState([]);
+  const [products, setProducts] = useState([]);
 
   const { data: customersData, isLoading: customersLoading } = useFetchObjects(
     ["customers"],
     "customers/",
+    token
+  );
+  const { data: productsData, isLoading: productsLoading } = useFetchObjects(
+    ["products-filter"],
+    "products/?page_size=500",
     token
   );
 
@@ -129,11 +154,20 @@ const SalesIndex = () => {
     params.append("page", String(page + 1));
     params.append("page_size", "20");
     if (customerFilter?.id) params.append("customer", String(customerFilter.id));
+    if (productFilter?.id) params.append("product", String(productFilter.id));
     if (dateFrom) params.append("date_from", dateFrom);
     if (dateTo) params.append("date_to", dateTo);
     if (paymentStatus && paymentStatus !== "all") params.append("payment_status", paymentStatus);
     return `sales/?${params.toString()}`;
-  }, [debouncedSearch, page, customerFilter?.id, dateFrom, dateTo, paymentStatus]);
+  }, [
+    debouncedSearch,
+    page,
+    customerFilter?.id,
+    productFilter?.id,
+    dateFrom,
+    dateTo,
+    paymentStatus,
+  ]);
 
   const {
     data: sales,
@@ -141,7 +175,17 @@ const SalesIndex = () => {
     isError,
     refetch: refetchSales,
   } = useFetchObjects(
-    ["sales", debouncedSearch, page, 20, customerFilter?.id, dateFrom, dateTo, paymentStatus],
+    [
+      "sales",
+      debouncedSearch,
+      page,
+      20,
+      customerFilter?.id,
+      productFilter?.id,
+      dateFrom,
+      dateTo,
+      paymentStatus,
+    ],
     salesListEndpoint,
     token
   );
@@ -169,6 +213,15 @@ const SalesIndex = () => {
   }, [customersData]);
 
   useEffect(() => {
+    if (productsData) {
+      const list = Array.isArray(productsData)
+        ? productsData
+        : productsData.results || [];
+      setProducts(list);
+    }
+  }, [productsData]);
+
+  useEffect(() => {
     if (sales) {
       const dataArray = Array.isArray(sales) ? sales : sales.results || [];
       setSalesData((prev) => {
@@ -191,7 +244,7 @@ const SalesIndex = () => {
 
   useEffect(() => {
     setPage(0);
-  }, [debouncedSearch, customerFilter, dateFrom, dateTo, paymentStatus]);
+  }, [debouncedSearch, customerFilter, productFilter, dateFrom, dateTo, paymentStatus]);
 
   const { handleDelete, ConfirmDialog } = useDelete("sales", token, refetchSales);
 
@@ -221,6 +274,7 @@ const SalesIndex = () => {
       columns: [
         { id: "id", label: t("common.id", "ID"), align: "center" },
         { id: "customer", label: t("customer.customer", "Customer") },
+        { id: "products", label: t("sales.products", "Products") },
         { id: "date", label: t("sales.date", "Date") },
         { id: "total", label: t("sales.totalAmount", "Total"), align: "right" },
         { id: "received", label: t("sales.receivedAmount", "Received"), align: "right" },
@@ -234,6 +288,7 @@ const SalesIndex = () => {
             row.customer_details?.name ||
             t("sales.walkInCustomer", "Walk-in / cash sale")
           );
+        if (col.id === "products") return formatProductNames(row);
         if (col.id === "date") {
           return row.sale_date ? new Date(row.sale_date).toLocaleDateString() : "—";
         }
@@ -275,6 +330,7 @@ const SalesIndex = () => {
 
   const handleResetFilters = () => {
     setCustomerFilter(null);
+    setProductFilter(null);
     setSearchInput("");
     setDebouncedSearch("");
     setDateFrom("");
@@ -285,6 +341,7 @@ const SalesIndex = () => {
   const hasActiveFilters =
     !!debouncedSearch ||
     !!customerFilter ||
+    !!productFilter ||
     !!dateFrom ||
     !!dateTo ||
     (paymentStatus && paymentStatus !== "all");
@@ -385,6 +442,29 @@ const SalesIndex = () => {
                   </button>
                 </Badge>
               ) : null}
+              {productFilter ? (
+                <Badge variant="secondary" className="gap-1 pe-1">
+                  {productFilter.name}
+                  <button type="button" className="rounded-sm p-0.5 hover:bg-muted" onClick={() => setProductFilter(null)}>
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ) : null}
+              {dateFrom || dateTo ? (
+                <Badge variant="secondary" className="gap-1 pe-1">
+                  {[dateFrom || "…", dateTo || "…"].join(" → ")}
+                  <button
+                    type="button"
+                    className="rounded-sm p-0.5 hover:bg-muted"
+                    onClick={() => {
+                      setDateFrom("");
+                      setDateTo("");
+                    }}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ) : null}
             </div>
           )}
 
@@ -392,7 +472,7 @@ const SalesIndex = () => {
             <CollapsibleTrigger asChild>
               <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                {t("sales.advancedFilters", "Date, customer & payment")}
+                {t("sales.advancedFilters", "Date, customer, product & payment")}
                 <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", advancedOpen && "rotate-180")} />
               </Button>
             </CollapsibleTrigger>
@@ -405,6 +485,17 @@ const SalesIndex = () => {
                     onChange={setCustomerFilter}
                     loading={customersLoading}
                     placeholder={t("sales.filterCustomer", "Filter by customer")}
+                    className="[&_button]:h-9"
+                  />
+                </FilterField>
+                <FilterField label={t("sales.product", "Product")}>
+                  <SearchableSelect
+                    options={products}
+                    value={productFilter}
+                    onChange={setProductFilter}
+                    loading={productsLoading}
+                    getOptionLabel={(option) => option.name || ""}
+                    placeholder={t("sales.filterProduct", "Filter by product")}
                     className="[&_button]:h-9"
                   />
                 </FilterField>
@@ -443,6 +534,7 @@ const SalesIndex = () => {
                 <TableRow className="hover:bg-transparent">
                   <TableHead>{t("sales.id", "ID")}</TableHead>
                   <TableHead>{t("sales.customer", "Customer")}</TableHead>
+                  <TableHead>{t("sales.products", "Products")}</TableHead>
                   <TableHead>{t("sales.date", "Date")}</TableHead>
                   <TableHead className="text-end">{t("sales.totalAmount", "Total")}</TableHead>
                   <TableHead className="text-end">{t("sales.receivedAmount", "Received")}</TableHead>
@@ -454,13 +546,13 @@ const SalesIndex = () => {
               <TableBody>
                 {isLoading && page === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-12 text-center">
+                    <TableCell colSpan={9} className="py-12 text-center">
                       <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" />
                     </TableCell>
                   </TableRow>
                 ) : salesData.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={9} className="py-12 text-center text-sm text-muted-foreground">
                       {t("sales.noSalesFound", "No sales found")}
                     </TableCell>
                   </TableRow>
@@ -470,10 +562,15 @@ const SalesIndex = () => {
                     return (
                       <TableRow key={sale.id}>
                         <TableCell className="font-medium tabular-nums">#{sale.id}</TableCell>
-                        <TableCell className="max-w-[160px] truncate">
+                        <TableCell className="max-w-[140px] truncate">
                           {sale.customer_details?.name ||
                             sale.customer_name ||
                             t("sales.walkInCustomer", "Walk-in / cash sale")}
+                        </TableCell>
+                        <TableCell className="max-w-[220px]">
+                          <span className="line-clamp-2 text-sm" title={formatProductNames(sale)}>
+                            {formatProductNames(sale)}
+                          </span>
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">
                           {sale.sale_date

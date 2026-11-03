@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Filter, Download, ChevronDown, Edit, Package } from "lucide-react";
+import { Filter, Download, ChevronDown, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,7 +18,6 @@ import {
 
 // Custom hooks
 import useFetchObjects from "../../../api/useFetchObjects";
-import useDelete from "../../../api/useDelete";
 import { useAuth } from "../../../context/AuthContext";
 import { API_BASE_URL } from "../../../config/env";
 
@@ -32,7 +30,6 @@ import SearchableSelect from "../../../components/SearchableSelect";
 
 const InventoryIndex = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const auth = useAuth();
   const token = auth?.user?.token;
   const [page, setPage] = useState(0);
@@ -116,8 +113,6 @@ const InventoryIndex = () => {
     setHasMore(true);
   }, [searchQuery, filters]);
 
-  const { handleDelete, ConfirmDialog } = useDelete("inventory", token);
-
   // Handle search
   const handleSearch = useCallback((query) => {
     setSearchQuery(query || '');
@@ -130,10 +125,6 @@ const InventoryIndex = () => {
       setSelectedInventory(item);
       setViewMoreOpen(true);
     }
-  };
-
-  const handleEdit = (id) => {
-    navigate(`/app/inventory/stock/${id}/edit`);
   };
 
   // Handle filter modal
@@ -296,7 +287,7 @@ const InventoryIndex = () => {
       id: "actions",
       label: t("common.actions"),
       sortable: false,
-      minWidth: 120,
+      minWidth: 80,
     },
   ];
 
@@ -332,8 +323,6 @@ const InventoryIndex = () => {
         data={inventoryData || []}
         title={t("inventory.inventoryList")}
         onView={handleView}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
         onSearch={handleSearch}
         enableSelection={true}
         rowActions={true}
@@ -429,15 +418,6 @@ const InventoryIndex = () => {
             <Button variant="outline" onClick={() => setViewMoreOpen(false)}>
               {t("common.close")}
             </Button>
-            <Button
-              onClick={() => {
-                setViewMoreOpen(false);
-                handleEdit(selectedInventory.id);
-              }}
-            >
-              <Edit className="h-4 w-4" />
-              {t("common.edit")}
-            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -468,9 +448,6 @@ const InventoryIndex = () => {
           </div>
         </div>
       </FormModal>
-
-      {/* Confirm Delete Dialog */}
-      <ConfirmDialog />
     </div>
   );
 };

@@ -5,7 +5,7 @@ from api.models.data.sale import Sale
 
 
 class SaleFilter(django_filters.FilterSet):
-    """Filters for sale list: customer, sale date range, payment bucket."""
+    """Filters for sale list: customer, product, sale date range, payment bucket."""
 
     date_from = django_filters.DateFilter(
         field_name="sale_date",
@@ -14,6 +14,10 @@ class SaleFilter(django_filters.FilterSet):
     date_to = django_filters.DateFilter(
         field_name="sale_date",
         lookup_expr="date__lte",
+    )
+    product = django_filters.NumberFilter(
+        field_name="sale_items__inventory__product_id",
+        distinct=True,
     )
     payment_status = django_filters.ChoiceFilter(
         choices=[

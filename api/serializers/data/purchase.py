@@ -32,6 +32,7 @@ class PurchaseItemSerializer(serializers.ModelSerializer):
 class PurchaseSerializer(DataRootSerializer):
     supplier_details = serializers.SerializerMethodField()
     purchase_items = PurchaseItemSerializer(many=True, read_only=True)
+    product_names = serializers.SerializerMethodField()
 
     class Meta:
         model = Purchase
@@ -46,3 +47,13 @@ class PurchaseSerializer(DataRootSerializer):
                 "address": obj.supplier.address,
             }
         return None
+
+    def get_product_names(self, obj):
+        names = []
+        seen = set()
+        for item in obj.purchase_items.all():
+            name = item.product.name if item.product_id and item.product else None
+            if name and name not in seen:
+                seen.add(name)
+                names.append(name)
+        return names

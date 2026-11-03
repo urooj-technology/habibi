@@ -53,6 +53,7 @@ class SaleItemsSerializer(DataRootSerializer):
 class SaleSerializer(DataRootSerializer):
     customer_details = serializers.SerializerMethodField()
     sale_items = SaleItemsSerializer(many=True, read_only=True)
+    product_names = serializers.SerializerMethodField()
 
     class Meta:
         model = Sale
@@ -67,3 +68,14 @@ class SaleSerializer(DataRootSerializer):
                 "address": obj.customer.address,
             }
         return None
+
+    def get_product_names(self, obj):
+        names = []
+        seen = set()
+        for item in obj.sale_items.all():
+            product = item.inventory.product if item.inventory_id and item.inventory else None
+            name = product.name if product else None
+            if name and name not in seen:
+                seen.add(name)
+                names.append(name)
+        return names

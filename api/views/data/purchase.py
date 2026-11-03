@@ -8,6 +8,7 @@ from rest_framework.filters import SearchFilter
 from rest_framework.response import Response
 
 from account.permissions import ModuleCRUDPermission
+from api.filters.purchase_filters import PurchaseFilter
 from api.models.accounting.account import AccountingAccount
 from api.models.data.inventory import Inventory
 from api.models.data.product import Product
@@ -18,12 +19,21 @@ from api.views.data.pagination import CustomPagination
 
 
 class PurchaseViewSet(DataRootViewSet):
-    queryset = Purchase.objects.all().order_by("-id")
+    queryset = (
+        Purchase.objects.all()
+        .select_related("supplier")
+        .prefetch_related("purchase_items__product")
+        .order_by("-id")
+    )
     serializer_class = PurchaseSerializer
     permission_classes = [ModuleCRUDPermission("purchases")]
     filter_backends = [DjangoFilterBackend, SearchFilter]
-    filterset_fields = ["supplier", "purchase_date"]
-    search_fields = ["supplier__name"]
+    filterset_class = PurchaseFilter
+    search_fields = [
+        "supplier__name",
+        "purchase_items__product__name",
+        "purchase_items__product__barcode",
+    ]
     pagination_class = CustomPagination
 
     def safe_decimal(self, value):
