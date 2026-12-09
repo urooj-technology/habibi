@@ -3,7 +3,7 @@
  */
 
 export const THERMAL_PAPER_WIDTH_MM = 80;
-export const THERMAL_PRINTABLE_WIDTH_MM = 72;
+export const THERMAL_PRINTABLE_WIDTH_MM = 68;
 
 export const THERMAL_PRINT_CSS = `
   @page { size: ${THERMAL_PAPER_WIDTH_MM}mm auto; margin: 0; }
@@ -12,7 +12,9 @@ export const THERMAL_PRINT_CSS = `
     padding: 0;
     background: #fff;
     color: #000;
-    width: ${THERMAL_PAPER_WIDTH_MM}mm;
+    width: 100%;
+    max-width: ${THERMAL_PAPER_WIDTH_MM}mm;
+    overflow: visible;
   }
   * {
     box-sizing: border-box;

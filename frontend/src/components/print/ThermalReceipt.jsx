@@ -171,6 +171,9 @@ const ThermalReceipt = forwardRef(function ThermalReceipt(
 
       <footer style={s.footer}>
         <div style={s.thanks}>{footer || t("receipt.thankYou")}</div>
+        <div style={s.poweredBy} dir="ltr">
+          Made with ♥ by Urooj Technology
+        </div>
       </footer>
 
       <div style={s.cutLine}>
@@ -191,21 +194,22 @@ function MetaRow({ label, value, strong }) {
   );
 }
 
-/* Column widths sum to the 72mm printable area of POS-80. */
+/* Safe 68mm content width fits inside XP-80 (~72mm printable) in both LTR and RTL. */
 const s = {
   page: {
-    width: "72mm",
-    maxWidth: "72mm",
+    width: "100%",
+    maxWidth: "68mm",
     margin: "0 auto",
-    padding: "4mm 2mm 3mm",
+    padding: "3mm 2mm 3mm",
     background: "#fff",
     color: "#000",
     fontFamily: FONT,
-    fontSize: "11px",
+    fontSize: "10.5px",
     fontWeight: 600,
     lineHeight: 1.35,
     direction: "inherit",
     boxSizing: "border-box",
+    overflow: "hidden",
   },
 
   /* Header */
@@ -284,10 +288,10 @@ const s = {
   tableHead: {
     display: "flex",
     alignItems: "center",
-    gap: "1mm",
+    gap: "0.8mm",
     background: "#000",
     color: "#fff",
-    fontSize: "9.5px",
+    fontSize: "9px",
     fontWeight: 800,
     textTransform: "uppercase",
     letterSpacing: "0.04em",
@@ -299,29 +303,29 @@ const s = {
     textTransform: "none",
     letterSpacing: "0",
   },
-  cIdx: { width: "5mm", flexShrink: 0, textAlign: "center" },
+  cIdx: { width: "4.5mm", flexShrink: 0, textAlign: "center" },
   cItem: { flex: "1 1 auto", minWidth: 0, textAlign: "start" },
   cItemName: {
     flex: "1 1 auto",
     minWidth: 0,
     textAlign: "start",
-    fontSize: "11.5px",
+    fontSize: "10.5px",
     fontWeight: 800,
     lineHeight: 1.25,
     wordBreak: "break-word",
   },
-  cQty: { width: "10mm", flexShrink: 0, textAlign: "center" },
-  cPrice: { width: "17mm", flexShrink: 0, textAlign: "end" },
-  cAmt: { width: "19mm", flexShrink: 0, textAlign: "end" },
+  cQty: { width: "7.5mm", flexShrink: 0, textAlign: "center" },
+  cPrice: { width: "14mm", flexShrink: 0, textAlign: "end", fontSize: "10px" },
+  cAmt: { width: "15.5mm", flexShrink: 0, textAlign: "end", fontSize: "10px" },
   lineRow: {
     display: "flex",
     alignItems: "flex-start",
-    gap: "1mm",
+    gap: "0.8mm",
     padding: "1.4mm 1mm",
     borderBottom: "1px dashed #888",
     fontVariantNumeric: "tabular-nums",
   },
-  lineTotal: { fontSize: "11.5px", fontWeight: 900 },
+  lineTotal: { fontSize: "10.5px", fontWeight: 900 },
   empty: { textAlign: "center", padding: "3mm 0", fontSize: "11px" },
 
   /* Summary */
@@ -352,9 +356,9 @@ const s = {
     gap: "2mm",
     background: "#000",
     color: "#fff",
-    fontSize: "16px",
+    fontSize: "14px",
     fontWeight: 900,
-    padding: "1.8mm 2mm",
+    padding: "1.6mm 2mm",
     marginTop: "1.5mm",
     borderRadius: "0.8mm",
   },
@@ -368,6 +372,13 @@ const s = {
   },
   footer: { textAlign: "center", marginTop: "3mm" },
   thanks: { fontSize: "12px", fontWeight: 900 },
+  poweredBy: {
+    marginTop: "1mm",
+    fontSize: "8.5px",
+    fontWeight: 700,
+    letterSpacing: "0.02em",
+    direction: "ltr",
+  },
   footMeta: {
     marginTop: "0.8mm",
     fontSize: "9px",
