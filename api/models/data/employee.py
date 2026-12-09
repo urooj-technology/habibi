@@ -15,8 +15,19 @@ class Employee(DataRoot):
         return self.name
 
     def get_total_salary_paid(self):
-        """Salary paid via payroll/advance modules was removed; use journal / HR GL."""
-        return Decimal("0")
+        from api.choices import DocumentStatus
+        from api.models.payroll import PayrollRunLine
+        from django.db.models import Sum
+
+        total = (
+            PayrollRunLine.objects.filter(
+                employee_id=self.pk,
+                payroll_run__status=DocumentStatus.POSTED,
+                payroll_run__is_deleted=False,
+            ).aggregate(total=Sum("net_amount"))["total"]
+            or Decimal("0")
+        )
+        return total
 
     def get_total_remaining_salary(self):
         if self.salary:
@@ -25,11 +36,22 @@ class Employee(DataRoot):
 
     @property
     def total_advance_paid(self):
-        return Decimal("0")
+        from api.choices import DocumentStatus
+        from api.models.employee_advance import EmployeeAdvance
+        from django.db.models import Sum
+
+        return (
+            EmployeeAdvance.objects.filter(
+                employee_id=self.pk,
+                status=DocumentStatus.POSTED,
+                is_deleted=False,
+            ).aggregate(total=Sum("amount"))["total"]
+            or Decimal("0")
+        )
 
     @property
     def total_payroll_paid(self):
-        return Decimal("0")
+        return self.get_total_salary_paid()
 
     @property
     def total_salary_paid(self):

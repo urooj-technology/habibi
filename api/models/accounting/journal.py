@@ -20,6 +20,7 @@ class JournalEntry(models.Model):
         PURCHASE_PAYMENT = "PURCHASE_PAYMENT", _("Supplier payment")
         SALARY_PAYMENT = "SALARY_PAYMENT", _("Salary payment")
         PAYROLL_RUN = "PAYROLL_RUN", _("Payroll run")
+        EMPLOYEE_ADVANCE = "EMPLOYEE_ADVANCE", _("Employee advance")
         OPENING_BALANCE = "OPENING_BALANCE", _("Opening balance")
         CURRENCY_CONVERSION = "CURRENCY_CONVERSION", _("Currency conversion")
 

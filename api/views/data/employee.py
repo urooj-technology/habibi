@@ -12,8 +12,10 @@ from rest_framework.filters import SearchFilter
 
 from api.choices import DocumentStatus
 from api.models.data.employee import Employee
+from api.models.employee_advance import EmployeeAdvance
 from api.models.payroll import PayrollRunLine
 from api.serializers.data.employee import EmployeeSerializer
+from api.services.accounting.document_posting import open_advance_balance
 from api.views.data.base import DataRootViewSet
 from api.views.data.pagination import CustomPagination
 
@@ -46,7 +48,7 @@ class EmployeeViewSet(DataRootViewSet):
         return month, year
 
     def _add_finance_fields(self, employee, data, month, year):
-        """Summarize posted payroll net pay for the selected month."""
+        """Summarize posted payroll + advances for the selected month."""
         salary = employee.salary or Decimal("0.00")
         qs = PayrollRunLine.objects.filter(
             employee_id=employee.id,
@@ -55,11 +57,23 @@ class EmployeeViewSet(DataRootViewSet):
             payroll_run__status=DocumentStatus.POSTED,
         )
         paid = qs.aggregate(total=Sum("net_amount"))["total"] or Decimal("0.00")
+        advance_paid = (
+            EmployeeAdvance.objects.filter(
+                employee_id=employee.id,
+                advance_date__year=year,
+                advance_date__month=month,
+                status=DocumentStatus.POSTED,
+                is_deleted=False,
+            ).aggregate(total=Sum("amount"))["total"]
+            or Decimal("0.00")
+        )
+        open_adv = open_advance_balance(employee.id)
         data["finance"] = {
             "name": "finance",
             "payroll_amount": paid,
-            "advance_amount": Decimal(0),
-            "total_paid": paid,
+            "advance_amount": advance_paid,
+            "open_advance_balance": open_adv,
+            "total_paid": paid + advance_paid,
             "remaining_amount": max(salary - paid, Decimal("0.00")),
         }
 

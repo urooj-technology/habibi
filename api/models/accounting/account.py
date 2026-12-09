@@ -30,6 +30,7 @@ class AccountingAccount(models.Model):
         SALES = "SALES", _("Sales revenue")
         COGS = "COGS", _("Cost of goods sold")
         CUSTOMER_ADVANCE = "CUSTOMER_ADVANCE", _("Customer advances")
+        EMPLOYEE_ADVANCE = "EMPLOYEE_ADVANCE", _("Employee advances receivable")
         OPERATING_EXPENSE = "OPERATING_EXPENSE", _("Operating expense")
         OPENING_BALANCE_EQUITY = "OPENING_BALANCE_EQUITY", _("Opening balance equity")
 

@@ -110,6 +110,29 @@ const PayrollRunForm = ({ config = payrollRunConfig }) => {
     [employeesData]
   );
 
+  const { data: openAdvancesData } = useFetchObjects(
+    ["payroll-open-advances"],
+    "payroll/advances/open-balances/",
+    token
+  );
+  const openAdvances = useMemo(() => {
+    const raw = openAdvancesData?.balances || openAdvancesData || {};
+    const map = {};
+    Object.entries(raw).forEach(([key, value]) => {
+      map[Number(key)] = Number.parseFloat(value) || 0;
+    });
+    return map;
+  }, [openAdvancesData]);
+
+  const suggestedDeduction = (emp, gross) => {
+    if (!emp?.id) return "0";
+    const open = openAdvances[Number(emp.id)] || 0;
+    if (open <= 0) return "0";
+    const g = Number.parseFloat(gross || 0);
+    if (!Number.isFinite(g) || g <= 0) return String(open);
+    return String(Math.min(open, g));
+  };
+
   const { handleAdd, loading: addLoading } = useAdd(
     apiPath,
     token,
@@ -142,17 +165,19 @@ const PayrollRunForm = ({ config = payrollRunConfig }) => {
     if (isEdit || !employeeParam || !employees.length) return;
     const emp = employees.find((e) => String(e.id) === String(employeeParam));
     if (!emp) return;
+    const gross =
+      emp.salary != null && emp.salary !== "" ? String(emp.salary) : "";
     setLines([
       {
         key: Date.now(),
         employee: emp,
-        gross_amount:
-          emp.salary != null && emp.salary !== "" ? String(emp.salary) : "",
-        deductions: "0",
+        gross_amount: gross,
+        deductions: suggestedDeduction(emp, gross),
         note: "",
       },
     ]);
-  }, [isEdit, employeeParam, employees]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit, employeeParam, employees, openAdvances]);
 
   // Hydrate edit once; enrich employee objects when list arrives
   useEffect(() => {
@@ -225,6 +250,11 @@ const PayrollRunForm = ({ config = payrollRunConfig }) => {
         ) {
           next.gross_amount = String(emp.salary);
         }
+        const grossForDed = next.gross_amount || line.gross_amount;
+        const currentDed = Number.parseFloat(line.deductions || 0);
+        if (!currentDed || line.deductions === "0") {
+          next.deductions = suggestedDeduction(emp, grossForDed);
+        }
         return next;
       })
     );
@@ -241,13 +271,16 @@ const PayrollRunForm = ({ config = payrollRunConfig }) => {
     const usedIds = new Set(lines.map((l) => l.employee?.id).filter(Boolean));
     const newLines = employees
       .filter((e) => !usedIds.has(e.id))
-      .map((e) => ({
-        key: Date.now() + e.id,
-        employee: e,
-        gross_amount: e.salary != null ? String(e.salary) : "",
-        deductions: "0",
-        note: "",
-      }));
+      .map((e) => {
+        const gross = e.salary != null ? String(e.salary) : "";
+        return {
+          key: Date.now() + e.id,
+          employee: e,
+          gross_amount: gross,
+          deductions: suggestedDeduction(e, gross),
+          note: "",
+        };
+      });
     setLines((prev) => {
       const kept = prev.filter((l) => l.employee?.id);
       return kept.length
@@ -256,6 +289,18 @@ const PayrollRunForm = ({ config = payrollRunConfig }) => {
           ? newLines
           : [emptyLine()];
     });
+  };
+
+  const applyAdvanceDeductions = () => {
+    setLines((prev) =>
+      prev.map((line) => {
+        if (!line.employee?.id) return line;
+        return {
+          ...line,
+          deductions: suggestedDeduction(line.employee, line.gross_amount),
+        };
+      })
+    );
   };
 
   const totalGross = useMemo(
@@ -514,6 +559,17 @@ const PayrollRunForm = ({ config = payrollRunConfig }) => {
             actions={
               !readOnly ? (
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    onClick={applyAdvanceDeductions}
+                    disabled={!lines.some((l) => l.employee?.id)}
+                  >
+                    <Wallet className="h-3.5 w-3.5" />
+                    {t(`${i18nPrefix}.applyAdvances`, "Apply advances")}
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"

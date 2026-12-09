@@ -52,6 +52,7 @@ from api.views.accounting.operational_reports import (
     ProductsBySupplierReportAPIView,
 )
 from api.views.payroll import PayrollRunViewSet
+from api.views.employee_advance import EmployeeAdvanceViewSet
 from api.views.accounting_utils import OpeningBalanceEntryViewSet
 from api.views.dashboard import DailyOpsDashboardAPIView
 
@@ -76,6 +77,9 @@ router.register(
 )
 
 router.register(r"payroll/runs", PayrollRunViewSet, basename="payroll-run")
+router.register(
+    r"payroll/advances", EmployeeAdvanceViewSet, basename="employee-advance"
+)
 
 router.register(r"accounting/opening-balances", OpeningBalanceEntryViewSet, basename="opening-balance")
 

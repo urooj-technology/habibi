@@ -171,6 +171,11 @@ const menuItems = [
     submenu: [
       { title: "hr.employees", path: "/app/hr/employees", permission: "hr.view" },
       {
+        title: "hr.advances",
+        path: "/app/hr/advances",
+        permission: "hr.view",
+      },
+      {
         title: "hr.payrollRuns",
         path: "/app/hr/payroll-runs",
         permission: "hr.view",

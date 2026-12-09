@@ -31,6 +31,8 @@ import EditEmployee from "./dashboard/pages/employee/EditEmployee";
 import EmployeeDetails from "./dashboard/pages/employee/EmployeeDetails";
 import PayrollRunIndex from "./dashboard/pages/hr/payroll/PayrollRunIndex";
 import PayrollRunForm from "./dashboard/pages/hr/payroll/PayrollRunForm";
+import EmployeeAdvanceIndex from "./dashboard/pages/hr/advances/EmployeeAdvanceIndex";
+import EmployeeAdvanceForm from "./dashboard/pages/hr/advances/EmployeeAdvanceForm";
 // Customer Pages
 import CustomerIndex from "./dashboard/pages/customer/CustomerIndex";
 import AddCustomer from "./dashboard/pages/customer/AddCustomer";
@@ -425,6 +427,9 @@ const AppContent = () => {
                             <Route path="payroll-runs" element={<RequirePermission perm="hr.view"><PayrollRunIndex /></RequirePermission>} />
                             <Route path="payroll-runs/add" element={<RequirePermission perm="hr.create"><PayrollRunForm /></RequirePermission>} />
                             <Route path="payroll-runs/:id/edit" element={<RequirePermission perm="hr.edit"><PayrollRunForm /></RequirePermission>} />
+                            <Route path="advances" element={<RequirePermission perm="hr.view"><EmployeeAdvanceIndex /></RequirePermission>} />
+                            <Route path="advances/add" element={<RequirePermission perm="hr.create"><EmployeeAdvanceForm /></RequirePermission>} />
+                            <Route path="advances/:id/edit" element={<RequirePermission perm="hr.edit"><EmployeeAdvanceForm /></RequirePermission>} />
                           </Routes>
                         }
                       />

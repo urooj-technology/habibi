@@ -1,7 +1,7 @@
 import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Loader2, ArrowLeft, ReceiptText } from 'lucide-react';
+import { Loader2, ReceiptText, HandCoins, Wallet } from 'lucide-react';
 import useFetchObject from '../../../api/useFetchObject';
 import { useAuth } from '../../../context/AuthContext';
 import PageHeader from '../../../components/PageHeader';
@@ -58,15 +58,25 @@ const EmployeeDetails = () => {
             {t("operationalReports.employeeLedger")}
           </Button>,
           <Button
+            key="advance"
+            variant="outline"
+            onClick={() =>
+              navigate(`/app/hr/advances/add?employee=${employee?.id || ""}`)
+            }
+          >
+            <HandCoins className="h-4 w-4" />
+            {t("hr.giveAdvance", "Give advance")}
+          </Button>,
+          <Button
             key="pay-salary"
             onClick={() => navigate(`/app/hr/payroll-runs/add?employee=${employee?.id || ""}`)}
           >
+            <Wallet className="h-4 w-4" />
             {t("hr.payrollRuns", "Payroll Runs")}
           </Button>,
         ]}
       />
 
-      {/* Basic Information */}
       <Card className="mb-6 border-border">
         <CardContent className="p-6">
           <h6 className="text-lg font-semibold mb-2">
@@ -114,8 +124,7 @@ const EmployeeDetails = () => {
         </CardContent>
       </Card>
 
-      {/* Salary (payroll / advances removed — record via chart of accounts & journals) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 mb-6">
         <Card className="border-border">
           <CardContent className="p-6">
             <p className="text-sm text-muted-foreground">
@@ -133,7 +142,7 @@ const EmployeeDetails = () => {
               {t('employee.paidThisPeriod', 'Paid (this period)')}
             </p>
             <p className="text-2xl font-semibold text-success">
-              {employee?.finance?.total_paid || 0} ؋
+              {employee?.finance?.payroll_amount || 0} ؋
             </p>
           </CardContent>
         </Card>
@@ -141,15 +150,28 @@ const EmployeeDetails = () => {
         <Card className="border-border">
           <CardContent className="p-6">
             <p className="text-sm text-muted-foreground">
-              {t('employee.totalRemaining', 'Remaining')}
+              {t('employee.advanceThisPeriod', 'Advances (this period)')}
+            </p>
+            <p className="text-2xl font-semibold">
+              {employee?.finance?.advance_amount || 0} ؋
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border">
+          <CardContent className="p-6">
+            <p className="text-sm text-muted-foreground">
+              {t('employee.openAdvance', 'Open advance')}
             </p>
             <p
               className={cn(
                 'text-2xl font-semibold',
-                (employee?.finance?.remaining_amount || 0) < 0 ? 'text-destructive' : 'text-info'
+                Number(employee?.finance?.open_advance_balance || 0) > 0
+                  ? 'text-destructive'
+                  : 'text-muted-foreground'
               )}
             >
-              {employee?.finance?.remaining_amount || 0} ؋
+              {employee?.finance?.open_advance_balance || 0} ؋
             </p>
           </CardContent>
         </Card>
@@ -158,7 +180,10 @@ const EmployeeDetails = () => {
       <Card className="border-border">
         <CardContent className="p-6">
           <p className="text-sm text-muted-foreground">
-            {t('employee.glPayrollNote')}
+            {t(
+              'employee.advancePayrollNote',
+              'Open advances are deducted automatically when you run payroll for this employee.'
+            )}
           </p>
         </CardContent>
       </Card>

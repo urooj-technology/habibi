@@ -6,6 +6,12 @@ DEFAULT_ACCOUNTS = [
     ("1010", "Bank — Main", AccountingAccount.AccountType.ASSET, AccountingAccount.Role.BANK),
     ("1100", "Accounts Receivable", AccountingAccount.AccountType.ASSET, AccountingAccount.Role.AR),
     ("1150", "Supplier Prepayments", AccountingAccount.AccountType.ASSET, AccountingAccount.Role.NONE),
+    (
+        "1160",
+        "Employee Advances Receivable",
+        AccountingAccount.AccountType.ASSET,
+        AccountingAccount.Role.EMPLOYEE_ADVANCE,
+    ),
     ("1200", "Inventory", AccountingAccount.AccountType.ASSET, AccountingAccount.Role.INVENTORY),
     ("2000", "Accounts Payable", AccountingAccount.AccountType.LIABILITY, AccountingAccount.Role.AP),
     (

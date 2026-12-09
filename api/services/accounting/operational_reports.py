@@ -572,6 +572,7 @@ def build_payroll_register(date_from: str, date_to: str, currency: str) -> dict:
 
 def build_employee_ledger(employee_id: int, date_from: str, date_to: str, currency: str) -> dict:
     from api.choices import DocumentStatus
+    from api.models.employee_advance import EmployeeAdvance
     from api.models.payroll import PayrollRunLine
 
     employee = Employee.objects.filter(pk=employee_id).first()
@@ -590,10 +591,32 @@ def build_employee_ledger(employee_id: int, date_from: str, date_to: str, curren
             else str(line.payroll_run.run_date),
             "type": "PAYROLL",
             "amount": _money(line.net_amount or 0),
+            "gross": _money(line.gross_amount or 0),
+            "deductions": _money(line.deductions or 0),
             "reference": f"PR-{line.payroll_run_id}",
         }
         for line in payroll_lines
     ]
+    advances = EmployeeAdvance.objects.filter(
+        employee_id=employee_id,
+        advance_date__gte=date_from,
+        advance_date__lte=date_to,
+        status=DocumentStatus.POSTED,
+        is_deleted=False,
+    )
+    for adv in advances:
+        lines.append(
+            {
+                "date": adv.advance_date.isoformat()
+                if hasattr(adv.advance_date, "isoformat")
+                else str(adv.advance_date),
+                "type": "ADVANCE",
+                "amount": _money(adv.amount or 0),
+                "remaining": _money(adv.remaining_amount or 0),
+                "reference": adv.reference or f"ADV-{adv.pk}",
+            }
+        )
+    lines.sort(key=lambda row: (row.get("date") or "", row.get("reference") or ""))
     return {
         "employee_id": employee_id,
         "name": employee.name,
