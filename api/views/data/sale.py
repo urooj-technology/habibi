@@ -249,10 +249,14 @@ class SaleViewSet(SaleReturnableItemsMixin, DataRootViewSet):
                 )
                 self._adjust_stock(inventory, quantity, "subtract")
 
-            return Response(
-                {"detail": "Sale created successfully."},
-                status=status.HTTP_201_CREATED,
+            sale_obj = (
+                Sale.objects.select_related("customer", "payment_account")
+                .prefetch_related("sale_items__inventory__product")
+                .get(pk=sale.pk)
             )
+            payload = self.get_serializer(sale_obj).data
+            payload["detail"] = "Sale created successfully."
+            return Response(payload, status=status.HTTP_201_CREATED)
         except ValueError as e:
             return self._bad_request({"error": str(e)})
 

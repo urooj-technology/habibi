@@ -105,11 +105,16 @@ const useAdd = (
     addMutation.mutate(data);
   };
 
+  const reset = () => {
+    addMutation.reset();
+    setSuccess(false);
+    setResponseData("");
+  };
+
   return {
     handleAdd,
+    reset,
     success,
-    // Prefer React Query flag — stays true after success (local `success` alone
-    // was easy to miss when navigate unmounted before effects ran).
     isSuccess: addMutation.isSuccess || success,
     error: addMutation.error,
     loading,

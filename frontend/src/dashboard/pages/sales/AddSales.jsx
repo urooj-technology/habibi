@@ -11,12 +11,17 @@ import {
   AlertTriangle,
   Info,
   XCircle,
+  Printer,
+  Plus,
+  List,
 } from "lucide-react";
 
 import useAdd from "../../../api/useAdd";
 import useFetchObjects from "../../../api/useFetchObjects";
 import { useAuth } from "../../../context/AuthContext";
 import AddCustomerDialog from "./AddCustomerDialog";
+import SalesPrint from "./SalesPrint";
+import { openThermalPrint } from "../../../utils/thermalPrint";
 import { useEnterNavigatesItemFields } from "../../../hooks/useEnterNavigatesItemFields";
 import useFormDraft from "../../../hooks/useFormDraft";
 import FormDraftBanner from "../../../components/FormDraftBanner";
@@ -96,7 +101,7 @@ function isSaleDraftMeaningful(payload) {
   if (fv.customer) return true;
   if (fv.notes?.trim()) return true;
   if (fv.received_amount && Number.parseFloat(fv.received_amount) > 0) return true;
-  if (fv.payment_account) return true;
+  if (fv.payment_account && fv.payment_account.code !== "1000") return true;
   return items.some(
     (item) =>
       item.inventory ||
@@ -128,6 +133,8 @@ const AddSales = () => {
   const [errors, setErrors] = useState({});
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [messages, setMessages] = useState([]);
+  const [completedSale, setCompletedSale] = useState(null);
+  const printRef = useRef(null);
 
   // Fetch data
   const {
@@ -135,11 +142,11 @@ const AddSales = () => {
     isLoading: customersLoading,
     refetch: refetchCustomers,
   } = useFetchObjects(["customers"], "customers/", token);
-  const { data: inventory = [], isLoading: inventoryLoading } = useFetchObjects(
-    ["inventory"],
-    "inventory/",
-    token
-  );
+  const {
+    data: inventory = [],
+    isLoading: inventoryLoading,
+    refetch: refetchInventory,
+  } = useFetchObjects(["inventory"], "inventory/", token);
   const { data: accountsData = [] } = useFetchObjects(
     ["accounting-accounts"],
     "accounting/accounts/?page_size=500",
@@ -154,9 +161,28 @@ const AddSales = () => {
     return afn.length > 0 ? afn : cashBank;
   }, [accountsData]);
 
+  // Default Cash/Bank Account to 1000 - Cash on Hand on initial load
+  useEffect(() => {
+    if (!cashBankAccounts.length) return;
+    setFormValues((prev) => {
+      if (prev.payment_account) return prev;
+      const defaultCash =
+        cashBankAccounts.find((a) => String(a.code) === "1000") ||
+        cashBankAccounts[0];
+      return defaultCash ? { ...prev, payment_account: defaultCash } : prev;
+    });
+  }, [cashBankAccounts]);
+
   // API hooks
-  // No redirect here — clear draft first in the success effect, then navigate.
-  const { handleAdd, loading, isSuccess, error } = useAdd(
+  // No redirect here — show completed bill directly with Print / New / List actions.
+  const {
+    handleAdd,
+    reset: resetAddSale,
+    loading,
+    isSuccess,
+    error,
+    responseData: createdSale,
+  } = useAdd(
     "sales",
     token,
     null,
@@ -256,12 +282,44 @@ const AddSales = () => {
 
   // Effects
   useEffect(() => {
-    if (isSuccess) {
+    if (isSuccess && createdSale && typeof createdSale === "object") {
       clearDraft();
-      addMessage(t("sales.addSuccess"), "success");
-      setTimeout(() => navigate("/app/sales"), 1000);
+      setCompletedSale(createdSale);
     }
-  }, [isSuccess, navigate, t, clearDraft]);
+  }, [isSuccess, createdSale, clearDraft]);
+
+  const handlePrintBill = () => {
+    if (!printRef.current || !completedSale) return;
+    openThermalPrint(
+      printRef.current.innerHTML,
+      `چاپ بل فروش - #${completedSale.id}`,
+      { dir: "rtl", lang: "fa" }
+    );
+  };
+
+  const handleNewSale = () => {
+    const defaultCash =
+      cashBankAccounts.find((a) => a.code === "1000") ||
+      cashBankAccounts[0] ||
+      null;
+    setCompletedSale(null);
+    setFormValues({
+      customer: "",
+      sale_date: new Date().toISOString().split("T")[0],
+      received_amount: "",
+      payment_account: defaultCash,
+      notes: "",
+      discount_amount: "",
+      discount_percent: "",
+    });
+    setDiscountSource("amount");
+    setSaleItems([]);
+    setErrors({});
+    setFormSubmitted(false);
+    setMessages([]);
+    resetAddSale();
+    refetchInventory();
+  };
 
   useEffect(() => {
     if (customerSuccess && newCustomerData) {
@@ -589,6 +647,88 @@ const AddSales = () => {
     );
   };
 
+
+  if (completedSale) {
+    return (
+      <PosShell>
+        <PosHeader
+          icon={<CheckCircle2 className="h-4 w-4" />}
+          title={t("sales.addSuccess", "Sale completed")}
+          subtitle={`#${completedSale.id}`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                className="h-9 gap-1.5"
+                onClick={handlePrintBill}
+              >
+                <Printer className="h-4 w-4" />
+                {t("common.print", "Print")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1.5"
+                onClick={handleNewSale}
+              >
+                <Plus className="h-4 w-4" />
+                {t("sales.addNew", "New Sale")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1.5"
+                onClick={() => navigate("/app/sales")}
+              >
+                <List className="h-4 w-4" />
+                {t("common.backToList", "Back to list")}
+              </Button>
+            </div>
+          }
+        />
+
+        <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 px-4 py-6">
+          <div className="w-full overflow-x-auto rounded-xl border border-border bg-white p-4 shadow-sm">
+            <div ref={printRef}>
+              <SalesPrint sale={completedSale} />
+            </div>
+          </div>
+
+          <div className="flex w-full flex-wrap items-center justify-center gap-2">
+            <Button
+              type="button"
+              className="flex-1 gap-1.5"
+              onClick={handlePrintBill}
+            >
+              <Printer className="h-4 w-4" />
+              {t("common.print", "Print")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 gap-1.5"
+              onClick={handleNewSale}
+            >
+              <Plus className="h-4 w-4" />
+              {t("sales.addNew", "New Sale")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1 gap-1.5"
+              onClick={() => navigate("/app/sales")}
+            >
+              <List className="h-4 w-4" />
+              {t("common.backToList", "Back to list")}
+            </Button>
+          </div>
+        </div>
+      </PosShell>
+    );
+  }
 
   return (
     <PosShell>
