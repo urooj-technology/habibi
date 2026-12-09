@@ -19,7 +19,32 @@ export const THERMAL_PRINT_CSS = `
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+  img {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 `;
+
+function waitForImages(doc, timeoutMs = 2500) {
+  const images = Array.from(doc.images || []);
+  if (!images.length) return Promise.resolve();
+  return Promise.race([
+    Promise.all(
+      images.map(
+        (img) =>
+          new Promise((resolve) => {
+            if (img.complete && img.naturalWidth > 0) {
+              resolve();
+              return;
+            }
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+          })
+      )
+    ),
+    new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+  ]);
+}
 
 export function openThermalPrint(innerHtml, title = "Print", { dir, lang } = {}) {
   const printWindow = window.open("", "_blank");
@@ -44,9 +69,10 @@ export function openThermalPrint(innerHtml, title = "Print", { dir, lang } = {})
 </html>`);
   printWindow.document.close();
   printWindow.focus();
-  setTimeout(() => {
+
+  waitForImages(printWindow.document).then(() => {
     printWindow.print();
     printWindow.close();
-  }, 350);
+  });
   return true;
 }

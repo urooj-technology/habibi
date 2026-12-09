@@ -259,7 +259,8 @@ const SalesIndex = () => {
         if (!printRef.current) return;
         openThermalPrint(
           printRef.current.innerHTML,
-          `${t("common.print")} - #${sale.id}`
+          `چاپ بل فروش - #${sale.id}`,
+          { dir: "rtl", lang: "fa" }
         );
       }, 300);
     } catch (e) {

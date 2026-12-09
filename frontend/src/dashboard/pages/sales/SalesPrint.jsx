@@ -7,9 +7,12 @@ import {
   resolveLineProduct,
 } from "../../../utils/measurementConversion";
 
-/** POS-80 thermal sale receipt — localized labels. */
+/** POS-80 thermal sale receipt — always printed in Dari for shop customers. */
+const BILL_LANG = "da";
+
 const SalesPrint = forwardRef(({ sale }, ref) => {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
+  const t = useMemo(() => i18n.getFixedT(BILL_LANG), [i18n]);
 
   const bill = useMemo(() => {
     if (!sale) return null;
@@ -21,7 +24,7 @@ const SalesPrint = forwardRef(({ sale }, ref) => {
         item.inventory_details?.product_name ||
         product.name ||
         item.inventory_details?.product_details?.name ||
-        t("common.product", "Item");
+        t("common.product");
       return {
         index: index + 1,
         productName,
@@ -55,9 +58,7 @@ const SalesPrint = forwardRef(({ sale }, ref) => {
 
     const dateSource = sale.sale_date || sale.created_at;
     const date = dateSource ? new Date(dateSource) : new Date();
-    const locale =
-      i18n.language === "da" ? "fa-AF" : i18n.language === "ps" ? "ps-AF" : "en-GB";
-    const currentDate = date.toLocaleDateString(locale);
+    const currentDate = date.toLocaleDateString("fa-AF");
 
     return {
       lines,
@@ -69,12 +70,11 @@ const SalesPrint = forwardRef(({ sale }, ref) => {
       remainingAmount,
       currentDate,
       customerName:
-        sale.customer_details?.name ||
-        t("sales.walkInCustomer", "Walk-in / cash sale"),
+        sale.customer_details?.name || t("sales.walkInCustomer"),
       customerContact: sale.customer_details?.contact || "",
       id: sale.id || "#",
     };
-  }, [sale, t, i18n.language]);
+  }, [sale, t]);
 
   if (!sale || !bill) {
     return (
@@ -84,6 +84,7 @@ const SalesPrint = forwardRef(({ sale }, ref) => {
           padding: 12,
           textAlign: "center",
           fontFamily: "Tahoma, sans-serif",
+          direction: "rtl",
         }}
       >
         {t("common.error")}: {t("sales.noDataToDisplay")}
@@ -93,35 +94,30 @@ const SalesPrint = forwardRef(({ sale }, ref) => {
 
   const totals = [
     ...(bill.linesSubtotal > 0
-      ? [
-          {
-            label: t("receipt.subtotal", "Subtotal"),
-            value: bill.linesSubtotal,
-          },
-        ]
+      ? [{ label: t("receipt.subtotal"), value: bill.linesSubtotal }]
       : []),
     ...(bill.discountAmount > 0
       ? [
           {
             label:
               bill.discountPercent > 0
-                ? `${t("receipt.discount", "Discount")} (${bill.discountPercent}%)`
-                : t("receipt.discount", "Discount"),
+                ? `${t("receipt.discount")} (${bill.discountPercent}%)`
+                : t("receipt.discount"),
             value: -bill.discountAmount,
           },
         ]
       : []),
     {
-      label: t("receipt.total", "Total"),
+      label: t("receipt.total"),
       value: bill.invoiceTotal,
       strong: true,
     },
     {
-      label: t("receipt.paid", "Paid"),
+      label: t("receipt.paid"),
       value: bill.receivedAmount,
     },
     {
-      label: t("receipt.remaining", "Remaining"),
+      label: t("receipt.remaining"),
       value: bill.remainingAmount,
     },
   ];
@@ -129,15 +125,16 @@ const SalesPrint = forwardRef(({ sale }, ref) => {
   return (
     <ThermalReceipt
       ref={ref}
-      docTitle={t("receipt.saleBill", "Sale bill")}
+      forceLang={BILL_LANG}
+      docTitle={t("receipt.saleBill")}
       docId={bill.id}
       dateLabel={bill.currentDate}
-      partyLabel={t("receipt.customer", "Customer")}
+      partyLabel={t("receipt.customer")}
       partyName={bill.customerName}
       partyContact={bill.customerContact}
       lines={bill.lines}
       totals={totals}
-      footer={t("receipt.thankYouSale", "Thank you for your purchase")}
+      footer={t("receipt.thankYouSale")}
     />
   );
 });

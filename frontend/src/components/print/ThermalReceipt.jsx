@@ -1,9 +1,24 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { shopAddressLine, shopPhoneLine } from "@/config/shopConfig";
+import { SHOP_PHONES } from "@/config/shopConfig";
 
 const FONT =
   "Tahoma, 'Segoe UI', 'Noto Naskh Arabic', 'Noto Sans Arabic', Arial, sans-serif";
+
+const DEFAULT_ADDRESS =
+  "دهن باغ زنانه، عقب مرکز تجارتی پنجشیر، غفار تاور، منزل تحتانی";
+
+/** Absolute logo URL so thermal print windows can load the image. */
+export function shopLogoUrl() {
+  const base = import.meta.env.BASE_URL || "/";
+  const path = `${base}image/logo.jpeg`.replace(/\/{2,}/g, "/");
+  if (typeof window === "undefined") return path;
+  try {
+    return new URL(path, window.location.origin).href;
+  } catch {
+    return path;
+  }
+}
 
 export function formatMoney(num) {
   return Number(num || 0).toLocaleString("en-US", {
@@ -20,7 +35,7 @@ export function formatQty(amount) {
 
 /**
  * POS-80 thermal receipt (80mm roll, 72mm printable width).
- * Clean professional layout — labels follow the active UI language.
+ * Pass `forceLang` (e.g. "da") to lock labels to that language.
  */
 const ThermalReceipt = forwardRef(function ThermalReceipt(
   {
@@ -33,53 +48,79 @@ const ThermalReceipt = forwardRef(function ThermalReceipt(
     lines = [],
     totals = [],
     footer,
+    forceLang,
   },
   ref
 ) {
-  const { t } = useTranslation();
-  const shopName = t("common.shortName", "Poshak Habibi");
-  const phone = shopPhoneLine();
-  const address = shopAddressLine();
+  const { t: tUi, i18n } = useTranslation();
+  const t = useMemo(
+    () => (forceLang ? i18n.getFixedT(forceLang) : tUi),
+    [forceLang, i18n, tUi]
+  );
+  const rtl = forceLang
+    ? ["da", "ps"].includes(forceLang)
+    : ["da", "ps"].includes(i18n.language);
+
+  const shopName = t("common.shortName");
+  const billPhones = SHOP_PHONES.filter((p) => p !== "0777110890");
+  const phone =
+    billPhones.length > 0
+      ? `${t("receipt.phoneLabel")}: ${billPhones.join(" — ")}`
+      : "";
+  const address = `${t("receipt.addressLabel")}: ${t(
+    "receipt.address",
+    DEFAULT_ADDRESS
+  )}`;
   const itemCount = lines.length;
   const totalQty = lines.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
   const grand = totals.find((r) => r.strong);
   const restTotals = totals.filter((r) => !r.strong);
 
   return (
-    <div ref={ref} style={s.page}>
-      {/* ── Shop header ─────────────────────────────── */}
+    <div
+      ref={ref}
+      style={{
+        ...s.page,
+        direction: rtl ? "rtl" : "ltr",
+      }}
+      lang={forceLang || i18n.language || "en"}
+    >
       <header style={s.header}>
+        <img
+          src={shopLogoUrl()}
+          alt={shopName}
+          style={s.logo}
+        />
         <div style={s.shopName}>{shopName}</div>
-        <div style={s.shopPhone}>{phone}</div>
+        {phone ? <div style={s.shopPhone}>{phone}</div> : null}
         <div style={s.shopAddress}>{address}</div>
       </header>
 
-      {/* ── Document title ──────────────────────────── */}
       <div style={s.titleRow}>
         <span style={s.titleLine} />
-        <span style={s.titleText}>{docTitle}</span>
+        <span style={{ ...s.titleText, ...(rtl ? s.titleTextRtl : null) }}>
+          {docTitle}
+        </span>
         <span style={s.titleLine} />
       </div>
 
-      {/* ── Meta: number / date / party ─────────────── */}
       <div style={s.metaGrid}>
-        <MetaRow label={t("receipt.number", "No.")} value={`#${docId}`} />
-        <MetaRow label={t("receipt.date", "Date")} value={dateLabel} />
+        <MetaRow label={t("receipt.number")} value={`#${docId}`} />
+        <MetaRow label={t("receipt.date")} value={dateLabel} />
       </div>
       <div style={s.metaBlock}>
         <MetaRow label={partyLabel} value={partyName} strong />
         {partyContact ? (
-          <MetaRow label={t("receipt.contact", "Contact")} value={partyContact} />
+          <MetaRow label={t("receipt.contact")} value={partyContact} />
         ) : null}
       </div>
 
-      {/* ── Items table ─────────────────────────────── */}
-      <div style={s.tableHead}>
+      <div style={{ ...s.tableHead, ...(rtl ? s.tableHeadRtl : null) }}>
         <span style={s.cIdx}>#</span>
-        <span style={s.cItem}>{t("receipt.item", "Item")}</span>
-        <span style={s.cQty}>{t("receipt.qty", "Qty")}</span>
-        <span style={s.cPrice}>{t("receipt.price", "Price")}</span>
-        <span style={s.cAmt}>{t("receipt.amount", "Amount")}</span>
+        <span style={s.cItem}>{t("receipt.item")}</span>
+        <span style={s.cQty}>{t("receipt.qty")}</span>
+        <span style={s.cPrice}>{t("receipt.price")}</span>
+        <span style={s.cAmt}>{t("receipt.amount")}</span>
       </div>
 
       {itemCount === 0 ? (
@@ -104,13 +145,12 @@ const ThermalReceipt = forwardRef(function ThermalReceipt(
         ))
       )}
 
-      {/* ── Summary ─────────────────────────────────── */}
       <div style={s.summaryMeta}>
         <span>
-          {t("receipt.items", "Items")}: <b style={s.num}>{itemCount}</b>
+          {t("receipt.items")}: <b style={s.num}>{itemCount}</b>
         </span>
         <span>
-          {t("receipt.qty", "Qty")}: <b style={s.num}>{formatQty(totalQty)}</b>
+          {t("receipt.qty")}: <b style={s.num}>{formatQty(totalQty)}</b>
         </span>
       </div>
 
@@ -129,12 +169,8 @@ const ThermalReceipt = forwardRef(function ThermalReceipt(
         ) : null}
       </div>
 
-      {/* ── Footer ──────────────────────────────────── */}
       <footer style={s.footer}>
-        <div style={s.thanks}>{footer || t("receipt.thankYou", "Thank you")}</div>
-        <div style={s.footMeta}>
-          #{docId} · {dateLabel}
-        </div>
+        <div style={s.thanks}>{footer || t("receipt.thankYou")}</div>
       </footer>
 
       <div style={s.cutLine}>
@@ -174,6 +210,17 @@ const s = {
 
   /* Header */
   header: { textAlign: "center" },
+  logo: {
+    display: "block",
+    width: "22mm",
+    height: "22mm",
+    maxWidth: "28mm",
+    maxHeight: "28mm",
+    objectFit: "contain",
+    margin: "0 auto 1.5mm",
+    WebkitPrintColorAdjust: "exact",
+    printColorAdjust: "exact",
+  },
   shopName: { fontSize: "20px", fontWeight: 900, lineHeight: 1.15, letterSpacing: "0.01em" },
   shopPhone: {
     marginTop: "1mm",
@@ -199,6 +246,10 @@ const s = {
     letterSpacing: "0.06em",
     whiteSpace: "nowrap",
   },
+  titleTextRtl: {
+    textTransform: "none",
+    letterSpacing: "0",
+  },
 
   /* Meta */
   metaGrid: {
@@ -214,7 +265,12 @@ const s = {
     alignItems: "baseline",
     minWidth: 0,
   },
-  metaLabel: { fontSize: "9.5px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", whiteSpace: "nowrap" },
+  metaLabel: {
+    fontSize: "9.5px",
+    fontWeight: 700,
+    letterSpacing: "0.02em",
+    whiteSpace: "nowrap",
+  },
   metaValue: {
     fontSize: "11px",
     fontWeight: 800,
@@ -238,6 +294,10 @@ const s = {
     padding: "1.2mm 1mm",
     marginTop: "2.5mm",
     borderRadius: "0.8mm",
+  },
+  tableHeadRtl: {
+    textTransform: "none",
+    letterSpacing: "0",
   },
   cIdx: { width: "5mm", flexShrink: 0, textAlign: "center" },
   cItem: { flex: "1 1 auto", minWidth: 0, textAlign: "start" },
