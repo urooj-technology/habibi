@@ -3407,6 +3407,8 @@
   "pos": {
     "title": "Point of Sale",
     "ticket": "Sale ticket",
+    "products": "Products",
+    "emptyHint": "Scan a barcode or tap a product to start the sale",
     "help": "Help",
     "helpBody": "Scan or tap a product to add it. Use the keypad to change quantity, price, or discount. Cash sale and print stay on this screen. Open Sales List only when you choose it.",
     "salesList": "Sales List",

@@ -47,6 +47,7 @@ export default function PosSalePage() {
   const barcodeRef = useRef(null);
   const printRef = useRef(null);
   const autoPrintRef = useRef(false);
+  const barcodeBusyRef = useRef(false);
 
   const [now, setNow] = useState(() => new Date());
   const [categoryId, setCategoryId] = useState("all");
@@ -178,6 +179,7 @@ export default function PosSalePage() {
 
   const selectedCustomer = customers.find((c) => String(c.id) === String(customerId));
   const walkIn = !customerId;
+  const selectedLine = cart.find((line) => line.id === selectedId);
 
   const subtotal = useMemo(
     () =>
@@ -244,27 +246,58 @@ export default function PosSalePage() {
     [notify, t]
   );
 
-  const handleBarcode = async (value) => {
-    const code = String(value || "").trim();
-    if (!code) return;
-    try {
-      const headers = token ? { Authorization: `Token ${token}` } : {};
-      const res = await axios.get(`${API_BASE_URL}/inventory/`, {
-        headers,
-        params: { barcode: code, in_stock: true },
-      });
-      const rows = asList(res.data);
-      const match = rows[0];
-      if (!match) {
-        notify(t("pos.barcodeNotFound"), "error");
-        return;
+  const handleBarcode = useCallback(
+    async (value, { silentMiss = false } = {}) => {
+      const code = String(value || "").trim();
+      if (!code || barcodeBusyRef.current) return false;
+      barcodeBusyRef.current = true;
+      try {
+        const headers = token ? { Authorization: `Token ${token}` } : {};
+        const res = await axios.get(`${API_BASE_URL}/inventory/`, {
+          headers,
+          params: { barcode: code, in_stock: true },
+        });
+        const rows = asList(res.data);
+        const match = rows.find(
+          (row) => String(row.product_details?.barcode || "").trim() === code
+        ) || rows[0];
+        if (!match || String(match.product_details?.barcode || "").trim() !== code) {
+          if (!silentMiss) notify(t("pos.barcodeNotFound"), "error");
+          return false;
+        }
+        addProduct(match);
+        setBarcode("");
+        setSearch("");
+        barcodeRef.current?.focus();
+        return true;
+      } catch {
+        if (!silentMiss) notify(t("pos.barcodeNotFound"), "error");
+        return false;
+      } finally {
+        barcodeBusyRef.current = false;
       }
-      addProduct(match);
-      setBarcode("");
-    } catch {
-      notify(t("pos.barcodeNotFound"), "error");
-    }
-  };
+    },
+    [addProduct, notify, t, token]
+  );
+
+  useEffect(() => {
+    barcodeRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const code = barcode.trim();
+    if (code.length < 3) return undefined;
+    const timer = setTimeout(() => {
+      handleBarcode(code, { silentMiss: true });
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [barcode, handleBarcode]);
+
+  useEffect(() => {
+    const code = debouncedSearch.trim();
+    if (!/^\d{3,}$/.test(code)) return;
+    handleBarcode(code, { silentMiss: true });
+  }, [debouncedSearch, handleBarcode]);
 
   const applyKeypad = () => {
     const value = Number.parseFloat(keypad);
@@ -439,6 +472,10 @@ export default function PosSalePage() {
 
   const locale = i18n.language === "da" ? "fa-AF" : i18n.language === "ps" ? "ps-AF" : "en-GB";
   const clock = now.toLocaleString(locale);
+  const activeCategory =
+    categoryId === "all"
+      ? t("common.all")
+      : categories.find((cat) => String(cat.id) === String(categoryId))?.name || t("pos.products");
 
   return (
     <div className="pos-root">
@@ -491,7 +528,10 @@ export default function PosSalePage() {
 
         <section className="pos-panel pos-ticket">
           <div className="pos-ticket-head">
-            <span>{t("pos.ticket")}</span>
+            <span>
+              {t("pos.ticket")}
+              {cart.length ? ` · ${cart.length}` : ""}
+            </span>
             <span>
               {walkIn ? t("sales.walkInCustomer") : selectedCustomer?.name}
             </span>
@@ -508,6 +548,7 @@ export default function PosSalePage() {
                   handleBarcode(barcode);
                 }
               }}
+              autoComplete="off"
             />
             <button type="button" className="pos-btn yellow" onClick={() => handleBarcode(barcode)}>
               PLU
@@ -520,11 +561,30 @@ export default function PosSalePage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+          {selectedLine ? (
+            <div className="pos-selected-meta">
+              <strong>{selectedLine.inventory?.product_details?.name}</strong>
+              <span dir="ltr">
+                {t("itemEntry.barcode")}: {selectedLine.inventory?.product_details?.barcode || "—"}
+              </span>
+            </div>
+          ) : null}
           <div className="pos-ticket-body">
             {cart.length === 0 ? (
-              <p style={{ padding: 12, fontWeight: 700 }}>{t("sales.noItemsAdded")}</p>
+              <div className="pos-empty">
+                <strong>{t("sales.noItemsAdded")}</strong>
+                <span>{t("pos.emptyHint")}</span>
+              </div>
             ) : (
-              cart.map((line) => (
+              <>
+              <div className="pos-line pos-line-head">
+                <div>{t("receipt.item")}</div>
+                <div>{t("receipt.qty")}</div>
+                <div>{t("receipt.price")}</div>
+                <div>{t("receipt.amount")}</div>
+                <div />
+              </div>
+              {cart.map((line) => (
                 <div
                   key={line.id}
                   className={`pos-line ${selectedId === line.id ? "selected" : ""}`}
@@ -537,8 +597,10 @@ export default function PosSalePage() {
                     <div className="pos-line-name">
                       {line.inventory?.product_details?.name}
                     </div>
-                    <small>
-                      {t("common.quantity")}: {line.inventory?.quantity}
+                    <small className={selectedId === line.id ? "pos-line-barcode" : undefined} dir={selectedId === line.id ? "ltr" : undefined}>
+                      {selectedId === line.id
+                        ? `${t("itemEntry.barcode")}: ${line.inventory?.product_details?.barcode || "—"}`
+                        : `${t("common.quantity")}: ${line.inventory?.quantity}`}
                     </small>
                   </div>
                   <div>{line.quantity}</div>
@@ -548,8 +610,7 @@ export default function PosSalePage() {
                   </div>
                   <button
                     type="button"
-                    className="pos-btn red"
-                    style={{ minHeight: 28, padding: 0 }}
+                    className="pos-line-del"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedId(line.id);
@@ -559,11 +620,12 @@ export default function PosSalePage() {
                     ×
                   </button>
                 </div>
-              ))
+              ))}
+              </>
             )}
           </div>
           <div className="pos-totals">
-            <div className="pos-total-row">
+            <div className="pos-total-row pos-total-subtotal">
               <span>{t("sales.subtotal")}</span>
               <span>{formatShopMoney(totals.subtotal)}</span>
             </div>
@@ -571,11 +633,11 @@ export default function PosSalePage() {
               <span>{t("sales.discount")}</span>
               <span>−{formatShopMoney(totals.discountAmount)}</span>
             </div>
-            <div className="pos-total-row">
+            <div className="pos-total-row pos-total-extra">
               <span>{t("sales.received")}</span>
               <span>{formatShopMoney(receivedNumeric)}</span>
             </div>
-            <div className="pos-total-row">
+            <div className="pos-total-row pos-total-extra">
               <span>{t("sales.remainingAmount")}</span>
               <span>{formatShopMoney(remaining)}</span>
             </div>
@@ -585,34 +647,7 @@ export default function PosSalePage() {
             </div>
           </div>
         </section>
-
-        <section className="pos-col">
-          <div className="pos-panel" style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-            <div className="pos-products">
-              {stockLoading ? (
-                <p>{t("common.loading")}</p>
-              ) : (
-                stock.map((inv) => (
-                  <button
-                    key={inv.id}
-                    type="button"
-                    className="pos-product"
-                    style={{
-                      background: colorForCategory(inv.product_details?.category),
-                    }}
-                    onClick={() => addProduct(inv)}
-                  >
-                    <strong>{inv.product_details?.name}</strong>
-                    <span>{formatShopMoney(inv.sell_price)}</span>
-                    <span>
-                      {t("common.quantity")}: {inv.quantity}
-                    </span>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-          <div className="pos-panel">
+        <div className="pos-panel pos-keypad-panel">
             <div className="pos-display">{keypad || "0"}</div>
             <div className="pos-mode">
               {t(`pos.mode.${keyMode}`)} · {paymentAccount ? `${paymentAccount.code} ${paymentAccount.name}` : t("sales.paymentAccount")}
@@ -637,6 +672,44 @@ export default function PosSalePage() {
                 {t("common.quantity")}
               </button>
             </div>
+        </div>
+
+        <section className="pos-panel pos-products-panel">
+          <div className="pos-products-head">
+            <strong>{activeCategory}</strong>
+            <span>
+              {stockLoading ? t("common.loading") : `${stock.length} ${t("pos.products")}`}
+            </span>
+          </div>
+          <div className="pos-products">
+            {stockLoading ? (
+              <p className="pos-empty">{t("common.loading")}</p>
+            ) : stock.length === 0 ? (
+              <p className="pos-empty">{t("common.noData")}</p>
+            ) : (
+              stock.map((inv) => (
+                <button
+                  key={inv.id}
+                  type="button"
+                  className="pos-product"
+                  style={{
+                    background: colorForCategory(inv.product_details?.category),
+                  }}
+                  onClick={() => addProduct(inv)}
+                >
+                  <strong>{inv.product_details?.name}</strong>
+                  <span className="pos-product-price">{formatShopMoney(inv.sell_price)}</span>
+                  <span>
+                    {t("common.quantity")}: {inv.quantity}
+                  </span>
+                  {inv.product_details?.barcode ? (
+                    <span className="pos-product-barcode" dir="ltr">
+                      {inv.product_details.barcode}
+                    </span>
+                  ) : null}
+                </button>
+              ))
+            )}
           </div>
         </section>
 
@@ -645,9 +718,9 @@ export default function PosSalePage() {
             {t("pos.addCustomer")}
           </button>
           <select
+            className="pos-select"
             value={customerId}
             onChange={(e) => setCustomerId(e.target.value)}
-            style={{ minHeight: 44, fontWeight: 800, borderRadius: 8 }}
           >
             <option value="">{t("sales.walkInCustomer")}</option>
             {customers.map((c) => (
@@ -706,8 +779,7 @@ export default function PosSalePage() {
           </button>
           <button
             type="button"
-            className="pos-btn green"
-            style={{ minHeight: 72, fontSize: 18 }}
+            className="pos-btn green pos-pay"
             onClick={completeSale}
             disabled={loading || cart.length === 0}
           >
