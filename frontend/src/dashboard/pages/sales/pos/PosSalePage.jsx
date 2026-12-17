@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import axios from "axios";
 import useAdd from "../../../../api/useAdd";
 import useFetchObjects from "../../../../api/useFetchObjects";
+import { API_BASE_URL } from "../../../../config/env";
 import { useAuth } from "../../../../context/AuthContext";
 import AddCustomerDialog from "../AddCustomerDialog";
 import SalesPrint from "../SalesPrint";
@@ -49,6 +51,7 @@ export default function PosSalePage() {
   const [now, setNow] = useState(() => new Date());
   const [categoryId, setCategoryId] = useState("all");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [barcode, setBarcode] = useState("");
   const [cart, setCart] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -68,8 +71,20 @@ export default function PosSalePage() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [completedSale, setCompletedSale] = useState(null);
 
+  const inventoryEndpoint = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("in_stock", "true");
+    if (categoryId !== "all") params.set("category", String(categoryId));
+    if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+    return `inventory/?${params.toString()}`;
+  }, [categoryId, debouncedSearch]);
+
   const { data: inventoryData, isLoading: stockLoading, refetch: refetchInventory } =
-    useFetchObjects(["inventory"], "inventory/", token);
+    useFetchObjects(
+      ["inventory", "pos", categoryId, debouncedSearch],
+      inventoryEndpoint,
+      token
+    );
   const { data: categoryData } = useFetchObjects(["category"], "category/", token);
   const { data: customersData, refetch: refetchCustomers } = useFetchObjects(
     ["customers"],
@@ -83,6 +98,11 @@ export default function PosSalePage() {
   );
 
   const stock = useMemo(() => asList(inventoryData), [inventoryData]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
   const categories = useMemo(() => asList(categoryData), [categoryData]);
   const customers = useMemo(() => asList(customersData), [customersData]);
   const cashBankAccounts = useMemo(() => {
@@ -188,20 +208,6 @@ export default function PosSalePage() {
     : Number.parseFloat(receivedAmount || 0) || 0;
   const remaining = totals.total - receivedNumeric;
 
-  const filteredStock = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return stock.filter((inv) => {
-      const qty = Number.parseFloat(inv.quantity || 0);
-      if (qty <= 0) return false;
-      const cat = inv.product_details?.category;
-      if (categoryId !== "all" && String(cat) !== String(categoryId)) return false;
-      if (!q) return true;
-      const name = (inv.product_details?.name || "").toLowerCase();
-      const code = String(inv.product_details?.barcode || "").toLowerCase();
-      return name.includes(q) || code.includes(q);
-    });
-  }, [stock, categoryId, search]);
-
   const addProduct = useCallback(
     (inv) => {
       const name = inv.product_details?.name || t("common.product");
@@ -238,18 +244,26 @@ export default function PosSalePage() {
     [notify, t]
   );
 
-  const handleBarcode = (value) => {
+  const handleBarcode = async (value) => {
     const code = String(value || "").trim();
     if (!code) return;
-    const match = stock.find(
-      (inv) => String(inv.product_details?.barcode || "") === code
-    );
-    if (!match) {
+    try {
+      const headers = token ? { Authorization: `Token ${token}` } : {};
+      const res = await axios.get(`${API_BASE_URL}/inventory/`, {
+        headers,
+        params: { barcode: code, in_stock: true },
+      });
+      const rows = asList(res.data);
+      const match = rows[0];
+      if (!match) {
+        notify(t("pos.barcodeNotFound"), "error");
+        return;
+      }
+      addProduct(match);
+      setBarcode("");
+    } catch {
       notify(t("pos.barcodeNotFound"), "error");
-      return;
     }
-    addProduct(match);
-    setBarcode("");
   };
 
   const applyKeypad = () => {
@@ -578,7 +592,7 @@ export default function PosSalePage() {
               {stockLoading ? (
                 <p>{t("common.loading")}</p>
               ) : (
-                filteredStock.map((inv) => (
+                stock.map((inv) => (
                   <button
                     key={inv.id}
                     type="button"

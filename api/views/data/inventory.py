@@ -4,6 +4,7 @@ from rest_framework.filters import SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from account.permissions import ModuleCRUDPermission
 
+from api.filters.inventory_filters import InventoryFilter
 from api.models.data.inventory import Inventory
 from api.serializers.data.inventory import InventorySerializer
 from api.services.inventory.stock_export import (
@@ -23,7 +24,7 @@ class InventoryViewSet(DataRootViewSet):
     serializer_class = InventorySerializer
     permission_classes = [ModuleCRUDPermission("inventory")]
     filter_backends = [DjangoFilterBackend, SearchFilter]
-    filterset_fields = ["product"]
+    filterset_class = InventoryFilter
     search_fields = [
         "product__name",
         "product__barcode",
