@@ -88,6 +88,11 @@ const menuItems = [
     permission: "sales.view",
     submenu: [
       {
+        title: "pos.title",
+        path: "/pos",
+        permission: "sales.create",
+      },
+      {
         title: "sales.invoices",
         path: "/app/sales",
         permission: "sales.view",

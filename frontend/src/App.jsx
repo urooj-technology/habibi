@@ -54,7 +54,7 @@ import RoleForm from "./dashboard/pages/user/RoleForm";
 
 // Sales Pages
 import SalesIndex from "./dashboard/pages/sales/SalesIndex";
-import AddSales from "./dashboard/pages/sales/AddSales";
+import PosSalePage from "./dashboard/pages/sales/pos/PosSalePage";
 import EditSales from "./dashboard/pages/sales/EditSales";
 import SalesView from "./dashboard/pages/sales/SalesView";
 import SaleReturnsIndex from "./dashboard/pages/sales/returns/SaleReturnsIndex";
@@ -200,6 +200,18 @@ const AppContent = () => {
               }
             />
 
+            {/* Full-screen POS — no website sidebar/layout */}
+            <Route
+              path="/pos"
+              element={
+                <ProtectedRoute>
+                  <RequirePermission perm="sales.create">
+                    <PosSalePage />
+                  </RequirePermission>
+                </ProtectedRoute>
+              }
+            />
+
             {/* Main App Routes */}
             <Route
               path="/app/*"
@@ -276,7 +288,7 @@ const AppContent = () => {
                         element={
                           <Routes>
                             <Route index element={<RequirePermission perm="sales.view"><SalesIndex /></RequirePermission>} />
-                            <Route path="add" element={<RequirePermission perm="sales.create"><AddSales /></RequirePermission>} />
+                            <Route path="add" element={<Navigate to="/pos" replace />} />
                             <Route path="returns" element={<RequirePermission perm="sale_returns.view"><SaleReturnsIndex /></RequirePermission>} />
                             <Route path="returns/add" element={<RequirePermission perm="sale_returns.create"><AddSaleReturn /></RequirePermission>} />
                             <Route path="returns/:id" element={<RequirePermission perm="sale_returns.view"><SaleReturnView /></RequirePermission>} />

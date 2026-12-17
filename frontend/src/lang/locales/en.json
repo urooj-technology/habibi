@@ -577,6 +577,7 @@
     "products": "Products",
     "return": "Return",
     "addNew": "Add New Sale",
+    "pos": "POS",
     "management": "Sales Management",
     "salesList": "Sales List",
     "returnItems": "Return Items",
@@ -3402,5 +3403,33 @@
     "cost": "Cost",
     "margin": "+{{percent}}% (+{{profit}})",
     "belowCost": "Below cost ({{cost}})"
+  },
+  "pos": {
+    "title": "Point of Sale",
+    "ticket": "Sale ticket",
+    "help": "Help",
+    "helpBody": "Scan or tap a product to add it. Use the keypad to change quantity, price, or discount. Cash sale and print stay on this screen. Open Sales List only when you choose it.",
+    "salesList": "Sales List",
+    "exit": "Exit POS",
+    "scanPlaceholder": "Scan barcode",
+    "findProduct": "Find product",
+    "addCustomer": "Add customer",
+    "inquiryBtn": "Inquiry",
+    "clear": "Clear",
+    "cashPay": "Cash / Pay",
+    "newSale": "New Sale",
+    "clearKey": "Clear",
+    "saleCleared": "Current sale cleared",
+    "selectLineFirst": "Select a line first",
+    "barcodeNotFound": "Barcode not found",
+    "noBillToPrint": "No bill to print yet",
+    "outOfStock": "{{name}} is out of stock",
+    "inquiry": "{{name}} — stock {{stock}}, price {{price}}",
+    "mode": {
+      "qty": "Quantity",
+      "price": "Price",
+      "discAmt": "Discount amount",
+      "discPct": "Discount %"
+    }
   }
 }

@@ -3383,5 +3383,33 @@
     "cost": "لګښت",
     "margin": "+{{percent}}% (+{{profit}})",
     "belowCost": "د پېر له بیې کمه ({{cost}})"
+  },
+  "pos": {
+    "title": "د پلور صندوق",
+    "ticket": "د پلور بل",
+    "help": "مرسته",
+    "helpBody": "بارکوډ سکین کړئ یا جنس وټاکئ. د شمېرپاڼې څخه مقدار، بیه یا تخفیف بدل کړئ. له پلور وروسته همدا پاڼه پاتې کېږي او چاپېږي. د پلور لیست یوازې ستاسو په کلیک خلاصېږي.",
+    "salesList": "د پلور لیست",
+    "exit": "له صندوقه وتل",
+    "scanPlaceholder": "بارکوډ سکین",
+    "findProduct": "جنس ولټوئ",
+    "addCustomer": "پیرودونکی زیاتول",
+    "inquiryBtn": "پوښتنه",
+    "clear": "پاکول",
+    "cashPay": "نغدي / تادیه",
+    "newSale": "نوی پلور",
+    "clearKey": "پاک",
+    "saleCleared": "اوسنی پلور پاک شو",
+    "selectLineFirst": "لومړی یوه کرښه وټاکئ",
+    "barcodeNotFound": "بارکوډ ونه موندل شو",
+    "noBillToPrint": "لا د چاپ لپاره بل نشته",
+    "outOfStock": "{{name}} شتون نه لري",
+    "inquiry": "{{name}} — ذخیره {{stock}}، بیه {{price}}",
+    "mode": {
+      "qty": "مقدار",
+      "price": "بیه",
+      "discAmt": "د تخفیف مقدار",
+      "discPct": "تخفیف ٪"
+    }
   }
 }

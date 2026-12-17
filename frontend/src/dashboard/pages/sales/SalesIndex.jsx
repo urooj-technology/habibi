@@ -358,7 +358,7 @@ const SalesIndex = () => {
         ]}
         actions={[
           can("sales.create") ? (
-            <Button key="add" onClick={() => navigate("/app/sales/add")} className="gap-1.5">
+            <Button key="add" onClick={() => navigate("/pos")} className="gap-1.5">
               <Plus className="h-4 w-4" />
               {t("sales.addNew", "Add Sale")}
             </Button>
