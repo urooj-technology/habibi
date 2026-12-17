@@ -48,6 +48,7 @@ const ThermalReceipt = forwardRef(function ThermalReceipt(
     lines = [],
     totals = [],
     footer,
+    policy,
     forceLang,
   },
   ref
@@ -91,7 +92,6 @@ const ThermalReceipt = forwardRef(function ThermalReceipt(
           alt={shopName}
           style={s.logo}
         />
-        <div style={s.shopName}>{shopName}</div>
         {phone ? <div style={s.shopPhone}>{phone}</div> : null}
         <div style={s.shopAddress}>{address}</div>
       </header>
@@ -171,6 +171,7 @@ const ThermalReceipt = forwardRef(function ThermalReceipt(
 
       <footer style={s.footer}>
         <div style={s.thanks}>{footer || t("receipt.thankYou")}</div>
+        {policy ? <div style={s.policy}>{policy}</div> : null}
         <div style={s.poweredBy} dir="ltr">
           Made with ♥ by Urooj Technology
         </div>
@@ -225,7 +226,6 @@ const s = {
     WebkitPrintColorAdjust: "exact",
     printColorAdjust: "exact",
   },
-  shopName: { fontSize: "20px", fontWeight: 900, lineHeight: 1.15, letterSpacing: "0.01em" },
   shopPhone: {
     marginTop: "1mm",
     fontSize: "11px",
@@ -372,6 +372,12 @@ const s = {
   },
   footer: { textAlign: "center", marginTop: "3mm" },
   thanks: { fontSize: "12px", fontWeight: 900 },
+  policy: {
+    marginTop: "1.2mm",
+    fontSize: "9.5px",
+    fontWeight: 800,
+    lineHeight: 1.35,
+  },
   poweredBy: {
     marginTop: "1mm",
     fontSize: "8.5px",

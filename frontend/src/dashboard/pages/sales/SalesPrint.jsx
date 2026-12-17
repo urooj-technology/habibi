@@ -56,9 +56,15 @@ const SalesPrint = forwardRef(({ sale }, ref) => {
     );
     const remainingAmount = invoiceTotal - receivedAmount;
 
-    const dateSource = sale.sale_date || sale.created_at;
+    const dateSource = sale.created_at || sale.sale_date;
     const date = dateSource ? new Date(dateSource) : new Date();
-    const currentDate = date.toLocaleDateString("fa-AF");
+    const datePart = date.toLocaleDateString("fa-AF");
+    const timePart = date.toLocaleTimeString("fa-AF", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    const currentDate = `${datePart}  ${timePart}`;
 
     return {
       lines,
@@ -135,6 +141,7 @@ const SalesPrint = forwardRef(({ sale }, ref) => {
       lines={bill.lines}
       totals={totals}
       footer={t("receipt.thankYouSale")}
+      policy={t("receipt.exchangePolicy")}
     />
   );
 });

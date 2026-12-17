@@ -1581,8 +1581,9 @@
     "saleBill": "بل فروش",
     "purchaseBill": "بل خرید",
     "thankYou": "تشکر از شما",
-    "thankYouSale": "تشکر از خرید شما — پوشاک حبیبی",
+    "thankYouSale": "تشکر از خرید شما",
     "thankYouPurchase": "خرید ثبت شد",
+    "exchangePolicy": "قابل تعویض تا ۳ روز پس از تاریخ خرید",
     "phoneLabel": "تلفن",
     "addressLabel": "آدرس",
     "address": "دهن باغ زنانه، عقب مرکز تجارتی پنجشیر، غفار تاور، منزل تحتانی"
